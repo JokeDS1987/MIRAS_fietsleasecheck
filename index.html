@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIRAS Fietsleasecheck</title>
+<style>
+  :root{
+    --zwart:#000000;
+    --oranje:#EA5B0C;
+    --lichtpaars:#DBBFDD;
+    --geeloranje:#F39200;
+    --turkoois:#89CCCA;
+    --geel:#FFCC00;
+    --blauw:#006EB6;
+    --wit:#FFFFFF;
+    --grijs-licht:#F7F6F4;
+    --schaduw:0 10px 30px rgba(0,0,0,.08);
+    --radius:18px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Avenir Next',Avenir,'Segoe UI','Helvetica Neue',Arial,sans-serif;
+    background:var(--wit);
+    color:var(--zwart);
+    line-height:1.6;
+    min-height:100vh;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;align-items:center;gap:12px;
+    padding:18px 20px;border-bottom:3px solid var(--oranje);
+    max-width:760px;margin:0 auto;
+  }
+  .logo{
+    font-weight:800;font-size:1.25rem;letter-spacing:.06em;
+  }
+  .logo span{color:var(--oranje)}
+  .header-sub{font-size:.85rem;color:#555}
+
+  /* ---------- route / voortgang ---------- */
+  .route{margin:28px 0 6px;user-select:none}
+  .route-track{
+    position:relative;height:54px;
+  }
+  .route-line{
+    position:absolute;left:10px;right:10px;top:38px;height:0;
+    border-top:3px dashed #d8d4cf;
+  }
+  .route-line-fill{
+    position:absolute;left:10px;top:38px;height:0;
+    border-top:3px solid var(--oranje);
+    width:0;transition:width .5s ease;
+  }
+  .route-dots{
+    position:absolute;left:0;right:0;top:31px;
+    display:flex;justify-content:space-between;padding:0 4px;
+  }
+  .route-dot{
+    width:15px;height:15px;border-radius:50%;
+    background:var(--wit);border:3px solid #d8d4cf;
+    transition:all .4s ease;
+  }
+  .route-dot.gedaan{background:var(--oranje);border-color:var(--oranje)}
+  .route-dot.actief{border-color:var(--oranje);transform:scale(1.35);background:var(--geel)}
+  .route-dot.finish{border-radius:4px}
+  .fiets{
+    position:absolute;top:0;left:0;width:44px;height:32px;
+    transition:left .5s ease;
+  }
+  .route-label{
+    text-align:center;font-size:.9rem;font-weight:600;
+    color:var(--oranje);margin-top:10px;letter-spacing:.02em;
+  }
+  .route-sub{text-align:center;font-size:.8rem;color:#777}
+
+  /* ---------- schermen ---------- */
+  .scherm{display:none;animation:fadein .45s ease}
+  .scherm.actief{display:block}
+  @keyframes fadein{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+  /* ---------- intro ---------- */
+  .intro-kaart{
+    background:var(--grijs-licht);
+    border-radius:var(--radius);
+    padding:48px 36px;
+    text-align:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .intro-kaart::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(circle 90px at 8% 12%, var(--lichtpaars) 0 38px, transparent 40px),
+      radial-gradient(circle 90px at 94% 18%, var(--turkoois) 0 30px, transparent 32px),
+      radial-gradient(circle 90px at 90% 88%, var(--geel) 0 26px, transparent 28px),
+      radial-gradient(circle 90px at 6% 86%, var(--geeloranje) 0 22px, transparent 24px);
+    opacity:.35;
+  }
+  .intro-kaart > *{position:relative}
+  h1{
+    font-size:clamp(1.9rem,5vw,2.7rem);
+    font-weight:800;letter-spacing:-.01em;line-height:1.15;
+    margin-bottom:10px;
+  }
+  h1 em{font-style:normal;color:var(--oranje)}
+  .ondertitel{
+    font-size:1.15rem;font-weight:600;color:var(--blauw);margin-bottom:22px;
+  }
+  .intro-tekst{max-width:46ch;margin:0 auto 30px;color:#333}
+  .intro-fiets{margin:0 auto 18px;display:block}
+
+  /* ---------- knoppen ---------- */
+  .knop{
+    display:inline-block;
+    background:var(--oranje);color:var(--wit);
+    border:none;cursor:pointer;
+    font-family:inherit;font-size:1.05rem;font-weight:700;
+    padding:15px 34px;border-radius:999px;
+    box-shadow:0 6px 16px rgba(234,91,12,.35);
+    transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .knop:hover{transform:translateY(-2px);box-shadow:0 9px 20px rgba(234,91,12,.4)}
+  .knop:focus-visible{outline:3px solid var(--blauw);outline-offset:3px}
+  .knop-secundair{
+    background:var(--wit);color:var(--zwart);
+    border:2px solid var(--zwart);box-shadow:none;
+  }
+  .knop-secundair:hover{background:var(--zwart);color:var(--wit);box-shadow:none}
+  .knop-klein{font-size:.9rem;padding:10px 22px}
+  #verderKnop{max-width:100%;white-space:normal;line-height:1.4;text-align:center}
+  .terug{
+    background:none;border:none;cursor:pointer;font-family:inherit;
+    color:#666;font-size:.9rem;font-weight:600;padding:8px 4px;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .terug:hover{color:var(--oranje)}
+  .terug:focus-visible{outline:2px solid var(--blauw);outline-offset:2px;border-radius:6px}
+
+  /* ---------- vraagkaart ---------- */
+  .vraag-kaart{
+    background:var(--wit);
+    border:1px solid #eceae6;
+    border-radius:var(--radius);
+    box-shadow:var(--schaduw);
+    padding:36px 32px 32px;
+    margin-top:14px;
+    border-top:6px solid var(--accent,var(--oranje));
+  }
+  .checkpoint-tag{
+    display:inline-block;font-size:.75rem;font-weight:800;
+    letter-spacing:.1em;text-transform:uppercase;
+    color:var(--accent,var(--oranje));margin-bottom:12px;
+  }
+  .vraag-titel{font-size:1.35rem;font-weight:700;line-height:1.35;margin-bottom:14px}
+  .vraag-info{
+    background:var(--grijs-licht);border-left:4px solid var(--accent,var(--oranje));
+    border-radius:10px;padding:14px 18px;font-size:.92rem;color:#333;
+    margin-bottom:20px;
+  }
+  .vraag-info ul{margin:8px 0 0 20px}
+  .vraag-info li{margin-bottom:3px}
+  details.vraag-info summary{
+    cursor:pointer;font-weight:700;list-style:none;
+  }
+  details.vraag-info summary::before{content:"▸ ";color:var(--accent,var(--oranje))}
+  details.vraag-info[open] summary::before{content:"▾ "}
+  .antwoorden{display:grid;gap:12px;margin-top:8px}
+  .antwoord{
+    text-align:left;cursor:pointer;font-family:inherit;
+    font-size:1.02rem;font-weight:600;
+    background:var(--wit);border:2px solid #e2dfda;border-radius:14px;
+    padding:16px 20px;display:flex;align-items:center;gap:14px;
+    transition:border-color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .antwoord .bol{
+    flex:none;width:22px;height:22px;border-radius:50%;
+    border:2px solid #c9c5bf;transition:all .15s ease;
+  }
+  .antwoord:hover{border-color:var(--accent,var(--oranje));transform:translateX(4px)}
+  .antwoord:hover .bol{border-color:var(--accent,var(--oranje))}
+  .antwoord:focus-visible{outline:3px solid var(--blauw);outline-offset:2px}
+  .antwoord.gekozen{
+    border-color:var(--accent,var(--oranje));
+    background:color-mix(in srgb, var(--accent,var(--oranje)) 8%, white);
+  }
+  .antwoord.gekozen .bol{
+    background:var(--accent,var(--oranje));border-color:var(--accent,var(--oranje));
+    box-shadow:inset 0 0 0 4px var(--wit);
+  }
+  .vraag-voet{margin-top:22px;display:flex;justify-content:space-between;align-items:center}
+
+  /* ---------- resultaat ---------- */
+  .resultaat-kaart{
+    border-radius:var(--radius);padding:42px 34px;margin-top:14px;
+    box-shadow:var(--schaduw);
+  }
+  .resultaat-kaart.groen{background:#eef7f6;border:2px solid var(--turkoois)}
+  .resultaat-kaart.oranje{background:#fdf3e3;border:2px solid var(--geeloranje)}
+  .resultaat-kaart.rood{background:#fdeee4;border:2px solid var(--oranje)}
+  .resultaat-icoon{
+    width:64px;height:64px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.8rem;margin-bottom:18px;color:var(--wit);
+  }
+  .groen .resultaat-icoon{background:var(--turkoois)}
+  .oranje .resultaat-icoon{background:var(--geeloranje)}
+  .rood .resultaat-icoon{background:var(--oranje)}
+  .resultaat-titel{font-size:1.7rem;font-weight:800;margin-bottom:12px}
+  .resultaat-tekst{max-width:58ch;color:#222}
+  .blok{
+    background:var(--wit);border-radius:14px;padding:22px 24px;
+    margin-top:24px;border:1px solid rgba(0,0,0,.07);
+  }
+  .blok h3{
+    font-size:1.05rem;font-weight:800;margin-bottom:12px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .stappen{list-style:none;counter-reset:stap}
+  .stappen li{
+    counter-increment:stap;display:flex;gap:14px;align-items:flex-start;
+    padding:9px 0;
+  }
+  .stappen li::before{
+    content:counter(stap);
+    flex:none;width:28px;height:28px;border-radius:50%;
+    background:var(--blauw);color:var(--wit);
+    display:flex;align-items:center;justify-content:center;
+    font-size:.85rem;font-weight:800;margin-top:1px;
+  }
+  .redenen li, .aandacht li{
+    margin-left:20px;padding:5px 0;
+  }
+  .redenen li::marker{color:var(--oranje)}
+  .aandacht li::marker{color:var(--geeloranje)}
+  .hr-contact{
+    margin-top:20px;background:var(--wit);border-radius:14px;
+    padding:18px 22px;border-left:5px solid var(--blauw);
+    font-size:.95rem;
+  }
+  .disclaimer{
+    margin-top:18px;font-size:.82rem;color:#666;max-width:62ch;
+  }
+
+  /* ---------- samenvatting ---------- */
+  .samenvatting{margin-top:30px}
+  .samenvatting h2{font-size:1.25rem;font-weight:800;margin-bottom:14px}
+  .sam-item{
+    display:flex;justify-content:space-between;gap:16px;align-items:flex-start;
+    padding:13px 0;border-bottom:1px solid #eee;
+  }
+  .sam-item:last-child{border-bottom:none}
+  .sam-vraag{font-size:.93rem;color:#333;max-width:60ch}
+  .sam-antwoord{
+    flex:none;font-weight:700;font-size:.9rem;
+    padding:4px 14px;border-radius:999px;background:var(--grijs-licht);
+  }
+  .sam-antwoord.ja{background:#e6f3f2;color:#0b6663}
+  .sam-antwoord.nee{background:#fdeee4;color:#a33c00}
+  .sam-antwoord.twijfel{background:#fdf3e3;color:#8a5a00}
+
+  .acties{margin-top:30px;display:flex;gap:14px;flex-wrap:wrap}
+
+  footer{
+    max-width:760px;margin:0 auto;padding:18px 20px 36px;
+    font-size:.8rem;color:#888;text-align:center;
+  }
+
+  /* ---------- print ---------- */
+  @media print{
+    header,.route,.acties,footer,.terug{display:none !important}
+    body{background:var(--wit)}
+    .wrap{padding:0;max-width:100%}
+    .resultaat-kaart,.blok{box-shadow:none;page-break-inside:avoid}
+    .scherm{animation:none}
+    a{color:inherit;text-decoration:none}
+  }
+
+  /* ---------- responsief ---------- */
+  @media (max-width:560px){
+    .intro-kaart{padding:36px 22px}
+    .vraag-kaart{padding:28px 20px 26px}
+    .resultaat-kaart{padding:32px 22px}
+    .vraag-voet{flex-direction:column-reverse;gap:14px;align-items:stretch}
+    .vraag-voet .knop{width:100%;text-align:center}
+    .sam-item{flex-direction:column;gap:6px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">cvo <span>MIRAS</span></div>
+    <div class="header-sub">MIRAS Fietsleasecheck</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ROUTE / VOORTGANG -->
+  <div class="route" id="route" hidden aria-hidden="true">
+    <div class="route-track">
+      <div class="route-line"></div>
+      <div class="route-line-fill" id="routeFill"></div>
+      <svg class="fiets" id="fiets" viewBox="0 0 64 44" fill="none" aria-hidden="true">
+        <circle cx="14" cy="32" r="10" stroke="#000" stroke-width="3"/>
+        <circle cx="50" cy="32" r="10" stroke="#000" stroke-width="3"/>
+        <path d="M14 32 L26 14 L42 14 L50 32 M26 14 L32 32 L14 32 M32 32 L50 32" stroke="#EA5B0C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M24 10 L30 10 M42 14 L39 8 L45 8" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="route-dots" id="routeDots"></div>
+    </div>
+    <div class="route-label" id="routeLabel"></div>
+    <div class="route-sub" id="routeSub"></div>
+  </div>
+
+  <!-- INTRO -->
+  <section class="scherm actief" id="schermIntro">
+    <div class="intro-kaart">
+      <svg class="intro-fiets" width="110" height="74" viewBox="0 0 64 44" fill="none" aria-hidden="true">
+        <circle cx="14" cy="32" r="10" stroke="#000" stroke-width="3"/>
+        <circle cx="50" cy="32" r="10" stroke="#000" stroke-width="3"/>
+        <path d="M14 32 L26 14 L42 14 L50 32 M26 14 L32 32 L14 32 M32 32 L50 32" stroke="#EA5B0C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M24 10 L30 10 M42 14 L39 8 L45 8" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <h1>MIRAS <em>Fietsleasecheck</em></h1>
+      <p class="ondertitel">Ontdek in enkele stappen of jij voldoet aan de voorwaarden om een fiets te leasen bij MIRAS.</p>
+      <p class="intro-tekst">
+        Beantwoord een aantal korte vragen. We bekijken samen jouw situatie.
+        Op het einde krijg je onmiddellijk een persoonlijk resultaat.
+      </p>
+      <button class="knop" id="startKnop">Start de fietsleasecheck</button>
+    </div>
+  </section>
+
+  <!-- VRAGEN -->
+  <section class="scherm" id="schermVraag">
+    <div class="vraag-kaart" id="vraagKaart">
+      <span class="checkpoint-tag" id="checkpointTag"></span>
+      <h2 class="vraag-titel" id="vraagTitel"></h2>
+      <div id="vraagInfo"></div>
+      <div class="antwoorden" id="antwoorden"></div>
+      <div class="vraag-voet">
+        <button class="terug" id="terugKnop">← Vorig fietscheckpoint</button>
+        <button class="knop knop-klein" id="verderKnop" disabled>Verder fietsen →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTAAT -->
+  <section class="scherm" id="schermResultaat">
+    <div id="resultaatInhoud"></div>
+
+    <div class="samenvatting blok" id="samenvatting">
+      <h2>Jouw antwoorden</h2>
+      <div id="samLijst"></div>
+    </div>
+
+    <p class="disclaimer">
+      Dit resultaat is indicatief en gebaseerd op jouw antwoorden van vandaag.
+      De fietsleasecheck neemt geen officiële beslissing. Twijfel je ergens over?
+      Neem dan gerust contact op met HR — we bekijken het graag samen met jou.
+    </p>
+
+    <div class="acties">
+      <button class="knop knop-klein" id="printKnop">Resultaat afdrukken</button>
+      <button class="knop knop-secundair knop-klein" id="herstartKnop">Opnieuw starten</button>
+    </div>
+  </section>
+
+</div>
+
+<footer>cvo MIRAS · MIRAS Fiets · jouw resultaat wordt enkel tijdens deze sessie bewaard</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  const ACCENTEN = ["#EA5B0C","#006EB6","#89CCCA","#F39200","#DBBFDD","#FFCC00","#EA5B0C"];
+
+  const VRAGEN = [
+    {
+      id:"q1",
+      titel:"Werk je al minstens één volledig schooljaar bij MIRAS?",
+      antwoorden:["Ja","Nee"]
+    },
+    {
+      id:"q2",
+      titel:"Ben je op jaarbasis minstens 60% effectief tewerkgesteld bij MIRAS?",
+      antwoorden:["Ja","Nee"]
+    },
+    {
+      id:"q3",
+      titel:"Ben je momenteel meer dan zes maanden afwezig, of verwacht je tijdens de leaseperiode meer dan zes maanden afwezig te zijn via een verlofstelsel dat niet meetelt voor de berekening van de eindejaarstoelage?",
+      infoDetails:{
+        samenvatting:"Onbetaald verlof telt niet mee voor je eindejaarstoelage. Bekijk hier extra info.",
+        tekst:"Bij onbetaald verlof heb je geen recht op eindejaarstoelage, behalve bij:",
+        lijst:[
+          "Bevallingsverlof en moederschapsbescherming voor tijdelijken",
+          "Onbezoldigd ziekteverlof voor tijdelijken",
+          "Onbezoldigd ouderschapsverlof (niet de ouderschapsverloven in het kader van loopbaanonderbreking)",
+          "Afwezigheid aangepaste arbeid ziekenfonds",
+          "Onbezoldigd omstandigheidsverlof n.a.v. de geboorte van een kind",
+          "Staking"
+        ],
+        slot:"Andere vormen van verlof hebben geen impact op je eindejaarstoelage."
+      },
+      antwoorden:["Ja","Nee","Ik weet het niet"]
+    },
+    {
+      id:"q4",
+      titel:"Gebruik je de leasefiets af en toe voor je woon-werkverplaatsingen?",
+      info:"De wetgeving bepaalt niet wat precies onder \u201cregelmatig gebruik\u201d wordt verstaan. Binnen MIRAS werken we vanuit vertrouwen: we gaan ervan uit dat je de leasefiets gebruikt waarvoor die bedoeld is, onder meer voor je woon-werkverplaatsingen.",
+      antwoorden:["Ja","Nee"]
+    },
+    {
+      id:"q5",
+      titel:"Beschik je vermoedelijk over voldoende eindejaarstoelage om een fietsleasebudget op te bouwen?",
+      info:"Tip: maak een simulatie via Mijn Onderwijs Personeel om zicht te krijgen op je budget.",
+      antwoorden:["Ja","Nee"]
+    },
+    {
+      id:"q6",
+      titel:"Ben je van plan om tijdens de leaseperiode met pensioen te gaan?",
+      antwoorden:["Ja","Nee"]
+    }
+  ];
+
+  const TOTAAL = VRAGEN.length;
+  let huidige = 0;
+  const antwoordenOpgeslagen = {};
+
+  // Antwoorden die meteen tot "niet in aanmerking" leiden
+  const UITSLUITEND = { q1:"Nee", q2:"Nee", q3:"Ja", q4:"Nee" };
+  function isUitsluitend(vraagId, antwoord){
+    return UITSLUITEND[vraagId] === antwoord;
+  }
+
+  // ---- elementen ----
+  const $ = id => document.getElementById(id);
+  const schermen = {
+    intro:$("schermIntro"),
+    vraag:$("schermVraag"),
+    resultaat:$("schermResultaat")
+  };
+
+  function toonScherm(naam){
+    Object.values(schermen).forEach(s=>s.classList.remove("actief"));
+    // herstart animatie
+    void schermen[naam].offsetWidth;
+    schermen[naam].classList.add("actief");
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  // ---- route opbouwen ----
+  const dotsHouder = $("routeDots");
+  for(let i=0;i<TOTAAL+1;i++){
+    const d = document.createElement("div");
+    d.className = "route-dot" + (i===TOTAAL ? " finish" : "");
+    dotsHouder.appendChild(d);
+  }
+
+  function updateRoute(stap, klaar){
+    const route = $("route");
+    route.hidden = false;
+    route.setAttribute("aria-hidden","false");
+    const dots = dotsHouder.children;
+    for(let i=0;i<dots.length;i++){
+      dots[i].classList.toggle("gedaan", i < stap || klaar);
+      dots[i].classList.toggle("actief", !klaar && i === stap);
+    }
+    const fractie = klaar ? 1 : stap/TOTAAL;
+    $("routeFill").style.width = "calc((100% - 20px) * " + fractie + ")";
+    const fiets = $("fiets");
+    fiets.style.left = "calc((100% - 44px) * " + fractie + ")";
+    if(klaar){
+      $("routeLabel").textContent = "Eindbestemming bereikt!";
+      $("routeSub").textContent = "Hieronder vind je jouw persoonlijk resultaat.";
+    }else{
+      $("routeLabel").textContent = "Fietscheckpoint " + (stap+1) + " van " + TOTAAL;
+      const rest = TOTAAL - stap - 1;
+      $("routeSub").textContent = rest === 0
+        ? "Laatste halte vóór jouw resultaat"
+        : "Nog " + (rest+1) + " haltes tot jouw resultaat";
+    }
+  }
+
+  // ---- vraag tonen ----
+  function toonVraag(index){
+    huidige = index;
+    const v = VRAGEN[index];
+    const accent = ACCENTEN[index % ACCENTEN.length];
+    $("vraagKaart").style.setProperty("--accent", accent);
+    $("checkpointTag").textContent = "Fietscheckpoint " + (index+1);
+    $("vraagTitel").textContent = v.titel;
+
+    const infoBox = $("vraagInfo");
+    infoBox.innerHTML = "";
+    if(v.info){
+      const p = document.createElement("p");
+      p.className = "vraag-info";
+      p.textContent = v.info;
+      infoBox.appendChild(p);
+    }
+    if(v.infoDetails){
+      const det = document.createElement("details");
+      det.className = "vraag-info";
+      const sum = document.createElement("summary");
+      sum.textContent = v.infoDetails.samenvatting;
+      det.appendChild(sum);
+      const p = document.createElement("p");
+      p.style.marginTop = "8px";
+      p.textContent = v.infoDetails.tekst;
+      det.appendChild(p);
+      const ul = document.createElement("ul");
+      v.infoDetails.lijst.forEach(item=>{
+        const li = document.createElement("li");
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+      det.appendChild(ul);
+      if(v.infoDetails.slot){
+        const slot = document.createElement("p");
+        slot.style.marginTop = "8px";
+        slot.textContent = v.infoDetails.slot;
+        det.appendChild(slot);
+      }
+      infoBox.appendChild(det);
+    }
+
+    const houder = $("antwoorden");
+    houder.innerHTML = "";
+    v.antwoorden.forEach(opt=>{
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "antwoord";
+      b.setAttribute("role","radio");
+      b.setAttribute("aria-checked", antwoordenOpgeslagen[v.id] === opt ? "true":"false");
+      b.innerHTML = '<span class="bol" aria-hidden="true"></span>';
+      b.appendChild(document.createTextNode(opt));
+      if(antwoordenOpgeslagen[v.id] === opt) b.classList.add("gekozen");
+      b.addEventListener("click", ()=>{
+        antwoordenOpgeslagen[v.id] = opt;
+        [...houder.children].forEach(k=>{
+          k.classList.remove("gekozen");
+          k.setAttribute("aria-checked","false");
+        });
+        b.classList.add("gekozen");
+        b.setAttribute("aria-checked","true");
+        $("verderKnop").disabled = false;
+        zetVerderKnopTekst();
+      });
+      houder.appendChild(b);
+    });
+
+    function zetVerderKnopTekst(){
+      const gekozen = antwoordenOpgeslagen[v.id];
+      if(gekozen && isUitsluitend(v.id, gekozen)){
+        $("verderKnop").textContent = "Helaas, je komt niet in aanmerking.";
+      }else if(index === TOTAAL-1){
+        $("verderKnop").textContent = "Naar mijn resultaat →";
+      }else{
+        $("verderKnop").textContent = "Verder fietsen →";
+      }
+    }
+
+    $("verderKnop").disabled = !antwoordenOpgeslagen[v.id];
+    zetVerderKnopTekst();
+    $("terugKnop").style.visibility = index === 0 ? "hidden" : "visible";
+
+    updateRoute(index, false);
+    toonScherm("vraag");
+  }
+
+  // ---- evaluatie ----
+  function evalueer(){
+    const a = antwoordenOpgeslagen;
+    const uitsluitingen = [];
+    const aandacht = [];
+
+    if(a.q1 === "Nee") uitsluitingen.push("Je werkt nog geen volledig schooljaar bij MIRAS.");
+    if(a.q2 === "Nee") uitsluitingen.push("Je bent momenteel minder dan 60% tewerkgesteld.");
+    if(a.q3 === "Ja") uitsluitingen.push("Deze afwezigheid verhindert deelname aan fietsleasing omwille van de impact op je budget.");
+    if(a.q4 === "Nee") uitsluitingen.push("Regelmatig gebruik voor woon-werkverkeer is een voorwaarde.");
+
+    if(a.q3 === "Ik weet het niet") aandacht.push({
+      vraag:"Afwezigheid en eindejaarstoelage",
+      uitleg:"Neem contact op met je personeelsdossierbeheerder om na te gaan of jouw verlof een impact heeft op je eindejaarstoelage. Is dat niet het geval, dan is het antwoord op deze vraag \u2018nee\u2019."
+    });
+    if(a.q5 === "Nee") aandacht.push({
+      vraag:"Voldoende eindejaarstoelage",
+      uitleg:"Mogelijk beschik je over onvoldoende eindejaarstoelage om een fietsleasebudget op te bouwen. Maak een simulatie via Mijn Onderwijs Personeel en bekijk je situatie samen met HR."
+    });
+    if(a.q6 === "Ja") aandacht.push({
+      vraag:"Pensioen tijdens de leaseperiode",
+      uitleg:"Er is toestemming van het centrumbestuur vereist. Neem contact op met HR."
+    });
+
+    if(uitsluitingen.length > 0) return {type:"rood", uitsluitingen, aandacht};
+    if(aandacht.length > 0) return {type:"oranje", uitsluitingen, aandacht};
+    return {type:"groen", uitsluitingen, aandacht};
+  }
+
+  function maakLijst(items, klasse){
+    const ul = document.createElement("ul");
+    ul.className = klasse;
+    items.forEach(t=>{
+      const li = document.createElement("li");
+      if(typeof t === "string"){
+        li.textContent = t;
+      }else{
+        const strong = document.createElement("strong");
+        strong.textContent = t.vraag + " — ";
+        li.appendChild(strong);
+        li.appendChild(document.createTextNode(t.uitleg));
+      }
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function toonResultaat(){
+    const res = evalueer();
+    const houder = $("resultaatInhoud");
+    houder.innerHTML = "";
+
+    const kaart = document.createElement("div");
+    kaart.className = "resultaat-kaart " + res.type;
+
+    const icoon = document.createElement("div");
+    icoon.className = "resultaat-icoon";
+    icoon.textContent = res.type === "groen" ? "✓" : res.type === "oranje" ? "✆" : "✕";
+    kaart.appendChild(icoon);
+
+    const titel = document.createElement("h2");
+    titel.className = "resultaat-titel";
+    const tekst = document.createElement("p");
+    tekst.className = "resultaat-tekst";
+
+    if(res.type === "groen"){
+      titel.textContent = "Goed nieuws!";
+      tekst.textContent = "Op basis van jouw antwoorden lijk je in aanmerking te komen voor het leasen van een fiets binnen MIRAS.";
+      kaart.appendChild(titel); kaart.appendChild(tekst);
+
+      const blok = document.createElement("div");
+      blok.className = "blok";
+      blok.innerHTML = "<h3>🚲 Jouw volgende stappen</h3>";
+      const ol = document.createElement("ol");
+      ol.className = "stappen";
+      [
+        "Simuleer je flexbudget op Mijn Onderwijs Personeel.",
+        "Dien je intentieverklaring in voor 25 augustus.",
+        "Volg in september de infosessie.",
+        "Maak een myo2o-account aan.",
+        "Vraag een fietsofferte aan.",
+        "Vraag je fiets aan vanaf 1 oktober."
+      ].forEach(s=>{
+        const li = document.createElement("li");
+        li.textContent = s;
+        ol.appendChild(li);
+      });
+      blok.appendChild(ol);
+
+      const infoLink = document.createElement("a");
+      infoLink.className = "knop knop-klein";
+      infoLink.href = "https://url.miras.be/mirasfietst";
+      infoLink.target = "_blank";
+      infoLink.rel = "noopener";
+      infoLink.textContent = "Meer info? Klik hier.";
+      infoLink.style.marginTop = "16px";
+      infoLink.style.display = "inline-block";
+      blok.appendChild(infoLink);
+
+      kaart.appendChild(blok);
+    }
+
+    if(res.type === "oranje"){
+      titel.textContent = "Even samen bekijken";
+      tekst.textContent = "Je situatie vraagt bijkomende afstemming of toestemming vanuit het centrumbestuur.";
+      kaart.appendChild(titel); kaart.appendChild(tekst);
+
+      const blok = document.createElement("div");
+      blok.className = "blok";
+      blok.innerHTML = "<h3>💬 Wat we samen bekijken</h3>";
+      blok.appendChild(maakLijst(res.aandacht, "aandacht"));
+      kaart.appendChild(blok);
+    }
+
+    if(res.type === "rood"){
+      titel.textContent = "Momenteel niet mogelijk";
+      tekst.textContent = "Helaas. Op basis van jouw antwoorden voldoe je momenteel niet aan de voorwaarden om een fiets te leasen via MIRAS. Dat betekent niet dat dit in de toekomst niet mogelijk is. Je situatie kan veranderen, waardoor je bij een volgende fietsleaseperiode misschien wél in aanmerking komt. Hou daarom zeker de interne communicatie in de gaten voor toekomstige mogelijkheden rond het leasen van een fiets.";
+      kaart.appendChild(titel); kaart.appendChild(tekst);
+
+      const blok = document.createElement("div");
+      blok.className = "blok";
+      blok.innerHTML = "<h3>Redenen</h3>";
+      blok.appendChild(maakLijst(res.uitsluitingen, "redenen"));
+      kaart.appendChild(blok);
+
+      if(res.aandacht.length){
+        const blok2 = document.createElement("div");
+        blok2.className = "blok";
+        blok2.innerHTML = "<h3>Goed om te weten</h3>";
+        blok2.appendChild(maakLijst(res.aandacht, "aandacht"));
+        kaart.appendChild(blok2);
+      }
+    }
+
+    houder.appendChild(kaart);
+
+    // samenvatting
+    const samLijst = $("samLijst");
+    samLijst.innerHTML = "";
+    VRAGEN.forEach(v=>{
+      const waarde = antwoordenOpgeslagen[v.id];
+      if(!waarde) return; // niet-bereikte fietscheckpoints tonen we niet
+      const item = document.createElement("div");
+      item.className = "sam-item";
+      const vr = document.createElement("div");
+      vr.className = "sam-vraag";
+      vr.textContent = v.titel;
+      const antw = document.createElement("div");
+      antw.className = "sam-antwoord " + (waarde === "Ja" ? "ja" : waarde === "Nee" ? "nee" : "twijfel");
+      antw.textContent = waarde;
+      item.appendChild(vr);
+      item.appendChild(antw);
+      samLijst.appendChild(item);
+    });
+
+    updateRoute(TOTAAL, true);
+    toonScherm("resultaat");
+  }
+
+  // ---- events ----
+  $("startKnop").addEventListener("click", ()=> toonVraag(0));
+  $("verderKnop").addEventListener("click", ()=>{
+    const v = VRAGEN[huidige];
+    if(isUitsluitend(v.id, antwoordenOpgeslagen[v.id])){
+      toonResultaat();
+    }else if(huidige < TOTAAL-1){
+      toonVraag(huidige+1);
+    }else{
+      toonResultaat();
+    }
+  });
+  $("terugKnop").addEventListener("click", ()=>{
+    if(huidige > 0) toonVraag(huidige-1);
+  });
+  $("printKnop").addEventListener("click", ()=> window.print());
+  $("herstartKnop").addEventListener("click", ()=>{
+    Object.keys(antwoordenOpgeslagen).forEach(k=>delete antwoordenOpgeslagen[k]);
+    $("route").hidden = true;
+    $("route").setAttribute("aria-hidden","true");
+    toonScherm("intro");
+  });
+})();
+</script>
+</body>
+</html>
